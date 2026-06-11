@@ -1,10 +1,10 @@
-# TP-EZ — Infrastructure AWS avec Terraform et Jenkins
+# TP-EZ : Infrastructure AWS avec Terraform et Jenkins
 
 ## Table des matières
 
 1. [Architecture](#architecture)
 2. [Prérequis](#prérequis)
-3. [Phase 1 — Déploiement manuel avec Terraform](#phase-1--déploiement-manuel-avec-terraform)
+3. [Phase 1 - Déploiement manuel avec Terraform](#phase-1--déploiement-manuel-avec-terraform)
    - [Génération des clés SSH](#génération-des-clés-ssh)
    - [Initialisation Terraform](#initialisation-terraform)
    - [Plan Terraform](#plan-terraform)
@@ -20,7 +20,7 @@
    - [Instances EC2](#instances-ec2)
    - [Key Pairs](#key-pairs)
 5. [Tests de connectivité](#tests-de-connectivité)
-6. [Phase 2 — Automatisation avec Jenkins](#phase-2--automatisation-avec-jenkins)
+6. [Phase 2 - Automatisation avec Jenkins](#phase-2--automatisation-avec-jenkins)
 
 ---
 
@@ -47,14 +47,14 @@ Le flux réseau est le suivant :
 - **Terraform** >= 1.0 installé en local
 - **AWS CLI** configuré avec `aws configure` (clés d'accès, région `eu-west-3`)
 - **Deux paires de clés SSH ED25519** générées avant le déploiement :
-  - `~/.ssh/id_ed25519` + `id_ed25519.pub` — clé personnelle pour la machine admin uniquement
-  - `~/.ssh/id_ed25519_shared` + `id_ed25519_shared.pub` — clé partagée pour le reverse proxy et les web servers, copiée sur l'admin pour permettre les rebonds SSH
+  - `~/.ssh/id_ed25519` + `id_ed25519.pub` : clé personnelle pour la machine admin uniquement
+  - `~/.ssh/id_ed25519_shared` + `id_ed25519_shared.pub` : clé partagée pour le reverse proxy et les web servers, copiée sur l'admin pour permettre les rebonds SSH
 
 Le choix d'avoir **deux clés distinctes** répond à une exigence de sécurité : la clé admin ne doit pas circuler sur les autres machines. Si une machine interne est compromise, l'attaquant n'obtient pas la clé qui donne accès au bastion.
 
 ---
 
-## Phase 1 — Déploiement manuel avec Terraform
+## Phase 1 - Déploiement manuel avec Terraform
 
 ### Génération des clés SSH
 
@@ -170,7 +170,7 @@ resource "aws_subnet" "private" {
 
 ![Subnets](screenshots/07-aws-subnets.png)
 
-`map_public_ip_on_launch = true` sur le subnet public assigne automatiquement une IP publique à chaque instance qui y est créée. Les subnets privés n'ont pas cette option — les web servers n'ont donc aucune IP publique et sont inaccessibles directement depuis Internet.
+`map_public_ip_on_launch = true` sur le subnet public assigne automatiquement une IP publique à chaque instance qui y est créée. Les subnets privés n'ont pas cette option, donc les web servers n'ont aucune IP publique et sont inaccessibles directement depuis Internet.
 
 ---
 
@@ -223,7 +223,7 @@ resource "aws_route_table_association" "private_rta" {
 
 Deux route tables distinctes :
 - **Route table publique** : tout le trafic sortant (`0.0.0.0/0`) passe par l'Internet Gateway. Les machines du subnet public communiquent directement avec Internet.
-- **Route table privée** : tout le trafic sortant passe par le NAT Gateway. Les web servers peuvent télécharger des paquets (nginx, mises à jour) mais restent injoignables depuis l'extérieur.
+- **Route table privée** : tout le trafic sortant passe par le NAT Gateway. Les web servers peuvent télécharger des paquets comme nginx ou des mises à jour, mais restent injoignables depuis l'extérieur.
 
 ---
 
@@ -272,7 +272,7 @@ resource "aws_nat_gateway" "nat" {
 
 ![NAT Gateway](screenshots/10-aws-nat-gateway.png)
 
-Le NAT Gateway est placé dans le subnet **public** (il a besoin d'un accès Internet) et dispose d'une **Elastic IP** fixe. Il traduit les adresses privées des web servers en sa propre IP publique pour les requêtes sortantes. Les connexions entrantes initiées depuis Internet vers les web servers sont bloquées — seules les réponses à des requêtes initiées par les web servers passent.
+Le NAT Gateway est placé dans le subnet **public** car il a besoin d'un accès Internet, et il dispose d'une **Elastic IP** fixe. Il traduit les adresses privées des web servers en sa propre IP publique pour les requêtes sortantes. Les connexions entrantes depuis Internet vers les web servers sont bloquées, seules les réponses aux requêtes initiées par les web servers peuvent passer.
 
 ---
 
@@ -280,7 +280,7 @@ Le NAT Gateway est placé dans le subnet **public** (il a besoin d'un accès Int
 
 Les security groups fonctionnent comme des pare-feux au niveau des instances. Chaque instance n'accepte que le trafic strictement nécessaire.
 
-**SG Admin** — SSH uniquement depuis l'IP autorisée (variable `admin_ssh_cidr`)
+**SG Admin** : SSH uniquement depuis l'IP autorisée (variable `admin_ssh_cidr`)
 
 ```hcl
 # le SG admin autorise uniquement le SSH depuis l'IP passee en parametre
@@ -311,7 +311,7 @@ resource "aws_security_group" "sg_admin" {
 
 ---
 
-**SG Reverse Proxy** — HTTP depuis Internet + SSH uniquement depuis le subnet public (`10.0.1.0/24`)
+**SG Reverse Proxy** : HTTP depuis Internet et SSH uniquement depuis le subnet public (`10.0.1.0/24`)
 
 ```hcl
 # le SG reverse proxy accepte le HTTP depuis Internet et le SSH depuis le subnet public uniquement
@@ -350,7 +350,7 @@ resource "aws_security_group" "sg_reverse_proxy" {
 
 ---
 
-**SG Web Server** — HTTP + SSH uniquement depuis le subnet public. Les web servers ne sont jamais accessibles directement depuis Internet.
+**SG Web Server** : HTTP et SSH uniquement depuis le subnet public. Les web servers ne sont jamais accessibles directement depuis Internet.
 
 ```hcl
 # le SG web server n'accepte le HTTP que depuis le subnet public (reverse proxy)
@@ -604,7 +604,7 @@ terraform destroy
 
 ---
 
-## Phase 2 — Automatisation avec Jenkins
+## Phase 2 - Automatisation avec Jenkins
 
 ### Choix du job freestyle
 
@@ -642,7 +642,7 @@ Le fichier `main2.tf` est embarqué directement dans `deploy.sh` via un heredoc 
 - Pas besoin de cloner un dépôt Git dans Jenkins
 
 **Pourquoi `<<'TFEOF'` avec les guillemets ?**  
-Les guillemets simples autour du délimiteur empêchent le shell d'interpoler les variables Bash à l'intérieur du heredoc. Terraform a sa propre syntaxe `${...}` qui ressemble à celle de Bash — sans les guillemets simples, le shell tenterait d'interpréter `${var.project_name}` comme une variable Bash et produirait une chaîne vide.
+Les guillemets simples autour du délimiteur empêchent le shell d'interpoler les variables Bash à l'intérieur du heredoc. Terraform a sa propre syntaxe `${...}` qui ressemble à celle de Bash. Sans les guillemets simples, le shell tenterait d'interpréter `${var.project_name}` comme une variable Bash et produirait une chaîne vide.
 
 ---
 
@@ -683,11 +683,11 @@ chmod 644 /home/nsid2003/.ssh/id_ed25519_shared.pub
 | `ACTION` | Choice | `plan` | Action Terraform : `init` / `plan` / `apply` / `destroy` |
 | `AWS_REGION` | String | `eu-west-3` | Région AWS cible |
 | `VPC_CIDR` | String | `10.0.0.0/16` | CIDR block du VPC à créer |
-| `PROJECT_NAME` | String | `tp-ez` | Nom du projet — préfixe de toutes les ressources AWS |
+| `PROJECT_NAME` | String | `tp-ez` | Nom du projet, utilisé comme préfixe de toutes les ressources AWS |
 | `INSTANCE_TYPE` | String | `t3.micro` | Type d'instance EC2 pour toutes les machines |
 | `AMI_ID` | String | `ami-082e37b44c606df7e` | AMI Amazon Linux 2 valide pour `eu-west-3` |
 | `ADMIN_SSH_CIDR` | String | `0.0.0.0/0` | CIDR autorisé à se connecter en SSH sur l'admin machine |
-| `VPC_ID` | Active Choices | — | ID du VPC à cibler pour le destroy (liste dynamique AWS) |
+| `VPC_ID` | Active Choices | (liste dynamique) | ID du VPC à cibler pour le destroy, généré depuis AWS |
 
 ---
 
@@ -742,7 +742,7 @@ echo "[3/3] Outputs affichés."
 
 ---
 
-### Action : destroy — sélection du VPC via Active Choices
+### Action : destroy - sélection du VPC via Active Choices
 
 L'utilisateur sélectionne le VPC à détruire depuis la liste déroulante générée dynamiquement par le script Groovy.
 
@@ -750,13 +750,13 @@ L'utilisateur sélectionne le VPC à détruire depuis la liste déroulante gén�
 
 ---
 
-### Action : destroy — paramètres du build
+### Action : destroy - paramètres du build
 
 ![Paramètres destroy](screenshots/32-jenkins-console-params-start-details.png)
 
 ---
 
-### Action : destroy — confirmation du VPC ciblé
+### Action : destroy - confirmation du VPC ciblé
 
 Avant de lancer le destroy, le script affiche les détails du VPC sélectionné pour confirmer qu'on cible bien la bonne infrastructure.
 
@@ -774,7 +774,7 @@ echo "[2/3] VPC confirmé."
 
 ---
 
-### Action : destroy — exécution
+### Action : destroy - exécution
 
 ```bash
 terraform destroy -auto-approve $TF_VARS
