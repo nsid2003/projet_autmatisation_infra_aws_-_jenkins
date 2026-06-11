@@ -1,0 +1,21 @@
+# terraform
+.terraform/
+.terraform.lock.hcl
+terraform.tfstate
+terraform.tfstate.backup
+*.tfplan
+crash.log
+
+# credentials et clés privées
+*.pem
+*.key
+id_rsa
+id_ed25519
+id_ed25519_shared
+!*.pub
+
+# dossier de travail jenkins
+/tmp/terraform-*/
+
+# fichiers système
+.DS_Store
